@@ -20,8 +20,13 @@ public static class OsmGraphBuilder
     /// </summary>
     /// <param name="pbfPath">Path to the .osm.pbf file.</param>
     /// <returns>All edges of the graph; nodes are the edges' endpoints.</returns>
-    public static List<Edge> Build(string pbfPath) =>
-        Build(() => File.OpenRead(pbfPath), stream => new PBFOsmStreamSource(stream));
+    public static List<Edge> Build(string pbfPath)
+    {
+        Func<Stream> openFile = () => File.OpenRead(pbfPath);
+        Func<Stream, OsmStreamSource> readAsPbf = stream => new PBFOsmStreamSource(stream);
+
+        return Build(openFile, readAsPbf);
+    }
 
     /// <summary>
     /// Same as <see cref="Build(string)"/>, for any OSM source. Tests use it with small XML maps.

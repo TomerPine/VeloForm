@@ -41,7 +41,10 @@ public class OsmGraphBuilderTests
             """;
         byte[] bytes = Encoding.UTF8.GetBytes(xml);
 
-        return OsmGraphBuilder.Build(() => new MemoryStream(bytes), stream => new XmlOsmStreamSource(stream));
+        Func<Stream> openXml = () => new MemoryStream(bytes);
+        Func<Stream, OsmStreamSource> readAsXml = stream => new XmlOsmStreamSource(stream);
+
+        return OsmGraphBuilder.Build(openXml, readAsXml);
     }
 
     [Fact]
