@@ -1,49 +1,30 @@
 ﻿using System.Diagnostics;
-using OsmSharp;
-using OsmSharp.Streams;
+using Veloform.Core;
 using Veloform.GraphBuilder;
 
-// Open the OSM file
-string path = "../data/israel-and-palestine-261210.osm.pbf";
-using var file = File.OpenRead(path);
-var source = new PBFOsmStreamSource(file);
+string osmPath = "../data/israel-and-palestine-261210.osm.pbf";
+string graphPath = "../data/israel.vgraph";
 
-// Save counts for each highway value
-var counts = new Dictionary<string, int>();
-// Save counts for bikable routes
-int bikeableCount = 0; 
-
+// Build
 var stopwatch = Stopwatch.StartNew();
-
-
-foreach (OsmGeo osmGeo in source)
-{
-    // Skip Nodes and relations
-    if (osmGeo is not Way way)
-        continue;
-
-    // Skip ways without tags
-    if (way.Tags == null)
-        continue;
-
-    // Skip ways without the `highway` tag.
-    if (!way.Tags.TryGetValue("highway", out string? highway))
-        continue;
-
-    
-    counts[highway] = counts.GetValueOrDefault(highway) + 1;
-    if (WayFilter.IsBikeable(way.Tags)) bikeableCount++;
-}
-
+List<Edge> edges = OsmGraphBuilder.Build(osmPath);
 stopwatch.Stop();
 
+int nodeCount = edges.SelectMany(e => new[] { e.FromNode, e.ToNode }).Distinct().Count();
+double totalKm = edges.Sum(e => e.LengthMeters) / 1000;
 
-foreach (var pair in counts.OrderByDescending(p => p.Value))
-{
-    Console.WriteLine($"{pair.Key}: {pair.Value}");
-}
+Console.WriteLine($"Nodes: {nodeCount}");
+Console.WriteLine($"Edges: {edges.Count}");
+Console.WriteLine($"Total length: {totalKm:F0} km");
+Console.WriteLine($"Build time: {stopwatch.Elapsed.TotalSeconds:F1}s");
 
-Console.WriteLine();
-Console.WriteLine($"Total ways with highway: {counts.Values.Sum()}");
-Console.WriteLine($"Bikeable ways: {bikeableCount}");
-Console.WriteLine($"Time: {stopwatch.Elapsed.TotalSeconds:F1}s");
+// Save
+GraphFile.Save(graphPath, edges);
+double sizeMb = new FileInfo(graphPath).Length / (1024.0 * 1024.0);
+Console.WriteLine($"Saved: {Path.GetFullPath(graphPath)} ({sizeMb:F1} MB)");
+
+// Load it back, to check the file and measure what the app will wait for
+stopwatch.Restart();
+List<Edge> loaded = GraphFile.Load(graphPath);
+stopwatch.Stop();
+Console.WriteLine($"Load time: {stopwatch.Elapsed.TotalSeconds:F1}s ({loaded.Count} edges)");

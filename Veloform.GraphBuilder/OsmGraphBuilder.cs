@@ -1,0 +1,131 @@
+using OsmSharp;
+using OsmSharp.Streams;
+using OsmSharp.Tags;
+using Veloform.Core;
+
+namespace Veloform.GraphBuilder;
+
+/// <summary>
+/// This class will help us get a list of edges of ridable ways from the OSM .pbf file.
+/// </summary>
+public static class OsmGraphBuilder
+{
+    
+    // What we keep from each bikeable way after pass 1
+    private record BikeWay(long[] Nodes, string Highway, string? Surface, bool OneWay);
+
+    /// <summary>
+    /// Builds the routing graph of all bikeable roads from an OSM file.
+    /// Runs once, offline; the app loads the saved graph and never calls this.
+    /// </summary>
+    /// <param name="pbfPath">Path to the .osm.pbf file.</param>
+    /// <returns>All edges of the graph; nodes are the edges' endpoints.</returns>
+    public static List<Edge> Build(string pbfPath)
+    {
+        // ---- Pass 1: bikeable ways, and how many times each node is used ----
+        var ways = new List<BikeWay>();
+        var nodeUsage = new Dictionary<long, int>();
+
+        using (var file = File.OpenRead(pbfPath))
+        {
+            foreach (OsmGeo osmGeo in new PBFOsmStreamSource(file))
+            {
+                if (osmGeo is not Way way || way.Nodes == null || way.Nodes.Length < 2)
+                    continue;
+                if (!WayFilter.IsBikeable(way.Tags))
+                    continue;
+
+                TagsCollectionBase tags = way.Tags!;
+                tags.TryGetValue("highway", out string? highway);
+                tags.TryGetValue("surface", out string? surface);
+                (long[] nodes, bool oneWay) = ReadDirection(way.Nodes, tags);
+
+                ways.Add(new BikeWay(nodes, highway!, surface, oneWay));
+
+                foreach (long id in nodes)
+                    nodeUsage[id] = nodeUsage.GetValueOrDefault(id) + 1;
+            }
+        }
+
+        // ---- Pass 2: coordinates, only for nodes we actually need ----
+        var coords = new Dictionary<long, Coordinate>(nodeUsage.Count);
+
+        using (var file = File.OpenRead(pbfPath))
+        {
+            foreach (OsmGeo osmGeo in new PBFOsmStreamSource(file))
+            {
+                // In a PBF file all nodes come first. The first non-node means we're done.
+                if (osmGeo is not Node node)
+                    break;
+
+                if (node.Id is long id && nodeUsage.ContainsKey(id)
+                    && node.Latitude is double lat && node.Longitude is double lon)
+                {
+                    coords[id] = new Coordinate(lat, lon);
+                }
+            }
+        }
+
+        // ---- Pass 3: cut every way into edges at junctions ----
+        var edges = new List<Edge>();
+
+        foreach (BikeWay way in ways)
+        {
+            int start = 0;
+            for (int i = 1; i < way.Nodes.Length; i++)
+            {
+                bool isLast = i == way.Nodes.Length - 1;
+                bool isJunction = nodeUsage[way.Nodes[i]] >= 2;
+
+                if (isLast || isJunction)
+                {
+                    Edge? edge = MakeEdge(way, start, i, coords);
+                    if (edge != null)
+                        edges.Add(edge);
+                    start = i;
+                }
+            }
+        }
+
+        return edges;
+    }
+
+    private static Edge? MakeEdge(BikeWay way, int from, int to, Dictionary<long, Coordinate> coords)
+    {
+        var geometry = new List<Coordinate>(to - from + 1);
+
+        for (int i = from; i <= to; i++)
+        {
+            // A node can be missing if the way crosses the edge of the map file
+            if (!coords.TryGetValue(way.Nodes[i], out Coordinate? c))
+                return null;
+            geometry.Add(c);
+        }
+
+        double length = Geo.PathLength(geometry);
+        return new Edge(way.Nodes[from], way.Nodes[to], length,
+                        way.Highway, way.Surface, way.OneWay, geometry);
+    }
+
+    private static (long[] Nodes, bool OneWay) ReadDirection(long[] nodes, TagsCollectionBase tags)
+    {
+        tags.TryGetValue("oneway", out string? oneway);
+        tags.TryGetValue("oneway:bicycle", out string? onewayBicycle);
+        tags.TryGetValue("junction", out string? junction);
+
+        // One-way for cars, but bicycles may ride both ways
+        if (onewayBicycle == "no")
+            return (nodes, false);
+
+        // One-way against the drawing direction: flip the nodes
+        if (oneway == "-1")
+        {
+            long[] reversed = (long[])nodes.Clone();
+            Array.Reverse(reversed);
+            return (reversed, true);
+        }
+
+        bool isOneWay = oneway is "yes" or "1" or "true" || junction == "roundabout";
+        return (nodes, isOneWay);
+    }
+}
