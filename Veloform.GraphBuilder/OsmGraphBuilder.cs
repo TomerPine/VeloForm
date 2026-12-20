@@ -20,15 +20,23 @@ public static class OsmGraphBuilder
     /// </summary>
     /// <param name="pbfPath">Path to the .osm.pbf file.</param>
     /// <returns>All edges of the graph; nodes are the edges' endpoints.</returns>
-    public static List<Edge> Build(string pbfPath)
+    public static List<Edge> Build(string pbfPath) =>
+        Build(() => File.OpenRead(pbfPath), stream => new PBFOsmStreamSource(stream));
+
+    /// <summary>
+    /// Same as <see cref="Build(string)"/>, for any OSM source. Tests use it with small XML maps.
+    /// </summary>
+    /// <param name="openStream">Opens the OSM data. Called once per pass, so twice.</param>
+    /// <param name="createSource">Wraps the stream in an OSM reader (PBF or XML).</param>
+    public static List<Edge> Build(Func<Stream> openStream, Func<Stream, OsmStreamSource> createSource)
     {
         // ---- Pass 1: bikeable ways, and how many times each node is used ----
         var ways = new List<BikeWay>();
         var nodeUsage = new Dictionary<long, int>();
 
-        using (var file = File.OpenRead(pbfPath))
+        using (Stream stream = openStream())
         {
-            foreach (OsmGeo osmGeo in new PBFOsmStreamSource(file))
+            foreach (OsmGeo osmGeo in createSource(stream))
             {
                 if (osmGeo is not Way way || way.Nodes == null || way.Nodes.Length < 2)
                     continue;
@@ -50,11 +58,11 @@ public static class OsmGraphBuilder
         // ---- Pass 2: coordinates, only for nodes we actually need ----
         var coords = new Dictionary<long, Coordinate>(nodeUsage.Count);
 
-        using (var file = File.OpenRead(pbfPath))
+        using (Stream stream = openStream())
         {
-            foreach (OsmGeo osmGeo in new PBFOsmStreamSource(file))
+            foreach (OsmGeo osmGeo in createSource(stream))
             {
-                // In a PBF file all nodes come first. The first non-node means we're done.
+                // OSM files list all nodes first. The first non-node means we're done.
                 if (osmGeo is not Node node)
                     break;
 

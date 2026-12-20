@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Veloform.Core\Veloform.Core.csproj" />
+    <ProjectReference Include="..\Veloform.GraphBuilder\Veloform.GraphBuilder.csproj" />
   </ItemGroup>
 
 </Project>
