@@ -53,30 +53,33 @@ public sealed class RoutingGraph
     public Coordinate LocationOf(long node) => _locations[node];
 
     /// <summary>
-    /// The node closest to a point, e.g. where the user clicked on the map.
+    /// The node closest to a point, e.g. where the user clicked on the map,
+    /// among the nodes that the profile can ride away from.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The graph is empty.</exception>
-    public long NearestNode(Coordinate point) 
+    /// <exception cref="InvalidOperationException">The graph has no such node.</exception>
+    public long NearestNode(Coordinate point, RideProfile profile)
     {
         ArgumentNullException.ThrowIfNull(point);
-        if (_locations.Count == 0)
-            throw new InvalidOperationException("The graph has no nodes.");
+        ArgumentNullException.ThrowIfNull(profile);
 
-        long nearest = 0;
+        long? nearest = null;
         double nearestDistance = double.MaxValue;
 
         foreach ((long node, Coordinate location) in _locations)
         {
             double distance = Geo.Distance(point, location);
-            if (distance < nearestDistance)
+            if (distance < nearestDistance && CanLeave(node, profile))
             {
                 nearest = node;
                 nearestDistance = distance;
             }
         }
 
-        return nearest;
+        return nearest ?? throw new InvalidOperationException($"No node for the {profile.Name} profile.");
     }
+
+    private bool CanLeave(long node, RideProfile profile) =>
+        LinksFrom(node).Any(link => profile.CostFactor(link.Edge) != null);
 
     private void AddLink(long node, Link link)
     {

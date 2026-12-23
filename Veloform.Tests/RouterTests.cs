@@ -28,9 +28,9 @@ public class RouterTests
     ]);
 
     [Fact]
-    public void ShortestRoute_PicksShorterOfTwoPaths()
+    public void FindRoute_PicksShorterOfTwoPaths()
     {
-        Route? route = Router.ShortestRoute(SampleGraph(), 1, 4);
+        Route? route = Router.FindRoute(SampleGraph(), 1, 4, RideProfile.Road);
 
         Assert.NotNull(route);
         Assert.Equal(110, route.LengthMeters);
@@ -38,9 +38,9 @@ public class RouterTests
     }
 
     [Fact]
-    public void ShortestRoute_Points_FollowRidingOrderWithoutDuplicates()
+    public void FindRoute_Points_FollowRidingOrderWithoutDuplicates()
     {
-        Route? route = Router.ShortestRoute(SampleGraph(), 1, 5);
+        Route? route = Router.FindRoute(SampleGraph(), 1, 5, RideProfile.Road);
 
         Assert.NotNull(route);
         Assert.Equal(120, route.LengthMeters);
@@ -48,10 +48,10 @@ public class RouterTests
     }
 
     [Fact]
-    public void ShortestRoute_AgainstStoredDirection_ReversesPoints()
+    public void FindRoute_AgainstStoredDirection_ReversesPoints()
     {
         // Edges are stored 1→3 and 3→4, so this route rides both reversed
-        Route? route = Router.ShortestRoute(SampleGraph(), 4, 1);
+        Route? route = Router.FindRoute(SampleGraph(), 4, 1, RideProfile.Road);
 
         Assert.NotNull(route);
         Assert.All(route.Links, link => Assert.True(link.Reversed));
@@ -59,13 +59,13 @@ public class RouterTests
     }
 
     [Fact]
-    public void ShortestRoute_AgainstOneWay_IsNull()
+    public void FindRoute_AgainstOneWay_IsNull()
     {
-        Assert.Null(Router.ShortestRoute(SampleGraph(), 5, 1));
+        Assert.Null(Router.FindRoute(SampleGraph(), 5, 1, RideProfile.Road));
     }
 
     [Fact]
-    public void ShortestRoute_OneWayShortcut_OnlyUsedInItsDirection()
+    public void FindRoute_OneWayShortcut_OnlyUsedInItsDirection()
     {
         var graph = new RoutingGraph(
         [
@@ -73,20 +73,20 @@ public class RouterTests
             new Edge(2, 1, 1, "residential", null, true, [P2, P1]),
         ]);
 
-        Assert.Equal(100, Router.ShortestRoute(graph, 1, 2)!.LengthMeters);
-        Assert.Equal(1, Router.ShortestRoute(graph, 2, 1)!.LengthMeters);
+        Assert.Equal(100, Router.FindRoute(graph, 1, 2, RideProfile.Road)!.LengthMeters);
+        Assert.Equal(1, Router.FindRoute(graph, 2, 1, RideProfile.Road)!.LengthMeters);
     }
 
     [Fact]
-    public void ShortestRoute_NotConnected_IsNull()
+    public void FindRoute_NotConnected_IsNull()
     {
-        Assert.Null(Router.ShortestRoute(SampleGraph(), 1, 6));
+        Assert.Null(Router.FindRoute(SampleGraph(), 1, 6, RideProfile.Road));
     }
 
     [Fact]
-    public void ShortestRoute_SameNode_IsEmptyRoute()
+    public void FindRoute_SameNode_IsEmptyRoute()
     {
-        Route? route = Router.ShortestRoute(SampleGraph(), 1, 1);
+        Route? route = Router.FindRoute(SampleGraph(), 1, 1, RideProfile.Road);
 
         Assert.NotNull(route);
         Assert.Equal(0, route.LengthMeters);
@@ -95,8 +95,64 @@ public class RouterTests
     }
 
     [Fact]
-    public void ShortestRoute_NullGraph_ThrowsArgumentNullException()
+    public void FindRoute_NullGraph_ThrowsArgumentNullException()
     {
-        Assert.Throws<ArgumentNullException>(() => Router.ShortestRoute(null!, 1, 2));
+        Assert.Throws<ArgumentNullException>(() => Router.FindRoute(null!, 1, 2, RideProfile.Road));
+    }
+
+    // Two ways from 1 to 4: 100 m of dirt through 2, or 300 m of paved road through 3
+    private static RoutingGraph DirtOrPavedGraph() => new(
+    [
+        new Edge(1, 2, 50, "track", null, false, [P1, P2]),
+        new Edge(2, 4, 50, "track", null, false, [P2, P4]),
+        new Edge(1, 3, 150, "residential", null, false, [P1, P3]),
+        new Edge(3, 4, 150, "residential", null, false, [P3, P4]),
+    ]);
+
+    [Theory]
+    [InlineData("road", 300)]
+    [InlineData("gravel", 100)]
+    [InlineData("mtb", 100)]
+    public void FindRoute_SamePoints_DependsOnProfile(string profileName, double expectedLength)
+    {
+        RideProfile profile = RideProfile.All.Single(p => p.Name == profileName);
+
+        Assert.Equal(expectedLength, Router.FindRoute(DirtOrPavedGraph(), 1, 4, profile)!.LengthMeters);
+    }
+
+    [Fact]
+    public void FindRoute_OnlyDirt_IsNullForRoad()
+    {
+        var graph = new RoutingGraph([new Edge(1, 2, 50, "track", null, false, [P1, P2])]);
+
+        Assert.Null(Router.FindRoute(graph, 1, 2, RideProfile.Road));
+        Assert.NotNull(Router.FindRoute(graph, 1, 2, RideProfile.Gravel));
+    }
+
+    [Fact]
+    public void FindRoute_LengthMeters_IsRealLengthNotCost()
+    {
+        var graph = new RoutingGraph([new Edge(1, 2, 50, "trunk", null, false, [P1, P2])]);
+
+        Assert.Equal(50, Router.FindRoute(graph, 1, 2, RideProfile.Gravel)!.LengthMeters);
+    }
+
+    [Theory]
+    [InlineData(-1, "residential")]   // detour just short enough to be worth it
+    [InlineData(+1, "trunk")]         // detour just too long
+    public void FindRoute_DetourAroundTrunk_DependsOnCostFactor(double extraMeters, string expectedHighway)
+    {
+        RideProfile road = RideProfile.Road;
+        double breakEven = 100 * road.Trunk / road.QuietRoad;
+
+        var graph = new RoutingGraph(
+        [
+            new Edge(1, 2, 100, "trunk", null, false, [P1, P2]),
+            new Edge(1, 2, breakEven + extraMeters, "residential", null, false, [P1, P2]),
+        ]);
+
+        Route route = Router.FindRoute(graph, 1, 2, road)!;
+
+        Assert.Equal(expectedHighway, Assert.Single(route.Links).Edge.Highway);
     }
 }

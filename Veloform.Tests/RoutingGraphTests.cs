@@ -67,10 +67,23 @@ public class RoutingGraphTests
     [Theory]
     [InlineData(32.0001, 34.9999, 1)]   // a few meters from node 1
     [InlineData(32.0003, 35.0011, 2)]
-    [InlineData(31.9990, 35.0030, 3)]   // far, but node 3 is still closest
+    [InlineData(32.0000, 35.0020, 2)]   // exactly on node 3, but it is a one-way dead end
     public void NearestNode_ReturnsClosestNode(double lat, double lon, long expected)
     {
-        Assert.Equal(expected, SampleGraph().NearestNode(new Coordinate(lat, lon)));
+        Assert.Equal(expected, SampleGraph().NearestNode(new Coordinate(lat, lon), RideProfile.Road));
+    }
+
+    [Fact]
+    public void NearestNode_Road_SkipsNodesWithOnlyDirt()
+    {
+        var graph = new RoutingGraph(
+        [
+            new Edge(1, 2, 94, "track", null, false, [P1, P2]),
+            new Edge(2, 3, 94, "residential", null, false, [P2, P3]),
+        ]);
+
+        Assert.Equal(1, graph.NearestNode(P1, RideProfile.Gravel));
+        Assert.Equal(2, graph.NearestNode(P1, RideProfile.Road));
     }
 
     [Fact]
@@ -78,7 +91,7 @@ public class RoutingGraphTests
     {
         var graph = new RoutingGraph([]);
 
-        Assert.Throws<InvalidOperationException>(() => graph.NearestNode(new Coordinate(32, 35)));
+        Assert.Throws<InvalidOperationException>(() => graph.NearestNode(new Coordinate(32, 35), RideProfile.Road));
     }
 
     [Fact]

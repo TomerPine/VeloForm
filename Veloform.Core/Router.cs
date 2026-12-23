@@ -3,38 +3,49 @@ namespace Veloform.Core;
 public static class Router
 {
     /// <summary>
-    /// The shortest route between two nodes (Dijkstra's algorithm, weighted by edge length).
+    /// The route with the lowest cost for a profile (Dijkstra's algorithm).
+    /// Edge cost = length in meters × the profile's cost factor.
     /// </summary>
-    /// <returns>The route, or null if <paramref name="end"/> can't be reached from <paramref name="start"/>.</returns>
-    public static Route? ShortestRoute(RoutingGraph graph, long start, long end)
+    /// <returns>
+    /// The route, or null if the profile has no way from <paramref name="start"/> to <paramref name="end"/>.
+    /// </returns>
+    public static Route? FindRoute(RoutingGraph graph, long start, long end, RideProfile profile)
     {
         ArgumentNullException.ThrowIfNull(graph);
+        ArgumentNullException.ThrowIfNull(profile);
 
-        var distance = new Dictionary<long, double> { [start] = 0 };
+        // Lowest cost found so far to each node. A missing node is one we haven't reached: infinity.
+        var cost = new Dictionary<long, double> { [start] = 0 };
+        // The link that gave each node its lowest cost, to rebuild the route at the end
         var arrivedBy = new Dictionary<long, Link>();
+        // Nodes whose cost is final
         var done = new HashSet<long>();
         var queue = new PriorityQueue<long, double>();
         queue.Enqueue(start, 0);
 
-        while (queue.TryDequeue(out long node, out double nodeDistance))
+        while (queue.TryDequeue(out long node, out double nodeCost))
         {
             // PriorityQueue can't lower a priority, so a node may be queued more than once.
-            // Only its first (shortest) dequeue counts.
+            // Only its first (cheapest) dequeue counts.
             if (!done.Add(node))
                 continue;
 
             if (node == end)
-                return BuildRoute(graph, start, end, nodeDistance, arrivedBy);
+                return BuildRoute(graph, start, end, arrivedBy);
 
             foreach (Link link in graph.LinksFrom(node))
             {
-                // Relaxation: keep the way through this node if it's shorter than the best one so far
-                double newDistance = nodeDistance + link.Edge.LengthMeters;
-                if (newDistance < distance.GetValueOrDefault(link.Target, double.PositiveInfinity))
+                if (profile.CostFactor(link.Edge) is not double factor)
+                    continue;
+
+                // Relaxation: is it cheaper to reach the neighbor (link.Target) through this node?
+                // If so, save the new cost and the link we came by
+                double newCost = nodeCost + link.Edge.LengthMeters * factor;
+                if (newCost < cost.GetValueOrDefault(link.Target, double.PositiveInfinity))
                 {
-                    distance[link.Target] = newDistance;
+                    cost[link.Target] = newCost;
                     arrivedBy[link.Target] = link;
-                    queue.Enqueue(link.Target, newDistance);
+                    queue.Enqueue(link.Target, newCost);
                 }
             }
         }
@@ -42,8 +53,7 @@ public static class Router
         return null;
     }
 
-    private static Route BuildRoute(RoutingGraph graph, long start, long end, double length,
-                                    Dictionary<long, Link> arrivedBy)
+    private static Route BuildRoute(RoutingGraph graph, long start, long end, Dictionary<long, Link> arrivedBy)
     {
         // Walk back from the end to the start, then flip to riding order
         var links = new List<Link>();
@@ -64,6 +74,8 @@ public static class Router
                 points.Add(link.Reversed ? geometry[geometry.Count - 1 - i] : geometry[i]);
         }
 
+        // The real length, not the cost
+        double length = links.Sum(link => link.Edge.LengthMeters);
         return new Route(start, end, links, length, points);
     }
 
