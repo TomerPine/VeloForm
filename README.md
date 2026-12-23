@@ -12,7 +12,7 @@ Built with C# / .NET 10 and Avalonia, using OpenStreetMap data.
 ```
 Veloform/
 ├── Veloform.Core/          # Routing engine: graph, ride profiles, route search, GPX. No UI.
-├── Veloform.GraphBuilder/  # Console app: builds the routing graph from OSM data (elevation: in progress)
+├── Veloform.GraphBuilder/  # Console app: builds the routing graph from OSM and elevation data
 ├── Veloform.Cli/           # Console app: route between two points, saved as GPX
 ├── Veloform.Desktop/       # Avalonia desktop app (UI). Uses Core.
 ├── Veloform.Tests/         # xUnit tests for Core and GraphBuilder
@@ -24,7 +24,7 @@ Veloform/
 ## How it works
 
 1. **GraphBuilder** runs once. It reads the OSM file, keeps the roads a bike can use, cuts them into
-   edges at every junction, and saves the graph to `data/israel.vgraph`
+   edges at every junction, and gives every point its elevation. The graph is saved to `data/israel.vgraph`
    (about 650,000 nodes and 850,000 edges).
 2. **Core** loads the graph and takes two points chosen by the user: where the ride starts and where it ends.
    It snaps each one to the nearest node in the graph, and runs Dijkstra's algorithm
@@ -67,12 +67,21 @@ Requires the .NET 10 SDK.
 
 1. Download the [Israel and Palestine OSM file](https://download.geofabrik.de/asia/israel-and-palestine.html) (`.osm.pbf`)
    into `data/`, and set its name in `Veloform.GraphBuilder/Program.cs`.
-2. Build the graph:
+2. Download the Copernicus elevation tiles (about 320 MB) into `data/dem/`. In PowerShell, from the repo root:
+   ```powershell
+   mkdir data\dem
+   foreach ($lat in 29..33) { foreach ($lon in 34..35) {
+     $n = "Copernicus_DSM_COG_10_N${lat}_00_E0${lon}_00_DEM"
+     curl.exe --fail -o "data\dem\$n.tif" "https://copernicus-dem-30m.s3.amazonaws.com/$n/$n.tif"
+   } }
+   ```
+   One tile (N33 E034) fails with an error, because it is all sea and doesn't exist.
+3. Build the graph:
    ```
    cd Veloform.GraphBuilder
    dotnet run -c Release
    ```
-3. Find a route (`road`, `gravel` or `mtb`). It is saved to `data/route.gpx`:
+4. Find a route (`road`, `gravel` or `mtb`). It is saved to `data/route.gpx`:
    ```
    cd ../Veloform.Cli
    dotnet run -c Release -- 32.6238 35.2899 32.6443 35.1955 gravel

@@ -3,11 +3,12 @@ using Veloform.Core;
 using Veloform.GraphBuilder;
 
 string osmPath = "../data/israel-and-palestine-261210.osm.pbf";
+string demFolder = "../data/dem";
 string graphPath = "../data/israel.vgraph";
 
 // Build
 var stopwatch = Stopwatch.StartNew();
-List<Edge> edges = OsmGraphBuilder.Build(osmPath);
+List<Edge> edges = OsmGraphBuilder.Build(osmPath, ElevationMap.Load(demFolder));
 stopwatch.Stop();
 
 int nodeCount = edges.SelectMany(e => new[] { e.FromNode, e.ToNode }).Distinct().Count();
@@ -15,6 +16,7 @@ double totalKm = edges.Sum(e => e.LengthMeters) / 1000;
 
 Console.WriteLine($"Nodes: {nodeCount}");
 Console.WriteLine($"Edges: {edges.Count}");
+Console.WriteLine($"Points: {edges.Sum(e => e.Geometry.Count)}");
 Console.WriteLine($"Total length: {totalKm:F0} km");
 Console.WriteLine($"Build time: {stopwatch.Elapsed.TotalSeconds:F1}s");
 

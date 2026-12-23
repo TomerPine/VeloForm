@@ -11,6 +11,9 @@ namespace Veloform.GraphBuilder;
 public static class OsmGraphBuilder
 {
     
+    // OSM may store a long straight road as two points, which would hide any hill between them
+    private const double MaxPointGapMeters = 50;
+
     // What we keep from each bikeable way after pass 1
     private record BikeWay(long[] Nodes, string Highway, string? Surface, bool OneWay);
 
@@ -19,21 +22,22 @@ public static class OsmGraphBuilder
     /// Runs once, offline; the app loads the saved graph and never calls this.
     /// </summary>
     /// <param name="pbfPath">Path to the .osm.pbf file.</param>
+    /// <param name="elevationMap">Gives every point in the graph its elevation.</param>
     /// <returns>All edges of the graph; nodes are the edges' endpoints.</returns>
-    public static List<Edge> Build(string pbfPath)
+    public static List<Edge> Build(string pbfPath, ElevationMap elevationMap)
     {
         Func<Stream> openFile = () => File.OpenRead(pbfPath);
         Func<Stream, OsmStreamSource> readAsPbf = stream => new PBFOsmStreamSource(stream);
 
-        return Build(openFile, readAsPbf);
+        return Build(openFile, readAsPbf, elevationMap);
     }
 
     /// <summary>
-    /// Same as <see cref="Build(string)"/>, for any OSM source. Tests use it with small XML maps.
+    /// Same as <see cref="Build(string, ElevationMap)"/>, for any OSM source. Tests use it with small XML maps.
     /// </summary>
     /// <param name="openStream">Opens the OSM data. Called once per pass, so twice.</param>
     /// <param name="createSource">Wraps the stream in an OSM reader (PBF or XML).</param>
-    public static List<Edge> Build(Func<Stream> openStream, Func<Stream, OsmStreamSource> createSource)
+    public static List<Edge> Build(Func<Stream> openStream, Func<Stream, OsmStreamSource> createSource, ElevationMap elevationMap)
     {
         // ---- Pass 1: bikeable ways, and how many times each node is used ----
         var ways = new List<BikeWay>();
@@ -92,7 +96,7 @@ public static class OsmGraphBuilder
 
                 if (isLast || isJunction)
                 {
-                    Edge? edge = MakeEdge(way, start, i, coords);
+                    Edge? edge = MakeEdge(way, start, i, coords, elevationMap);
                     if (edge != null)
                         edges.Add(edge);
                     start = i;
@@ -110,7 +114,7 @@ public static class OsmGraphBuilder
     /// <param name="to">Index in <c>way.Nodes</c> where the edge ends.</param>
     /// <param name="coords">Coordinates of the nodes, from pass 2.</param>
     /// <returns>The edge, or null if a node has no coordinates (the way leaves the map file).</returns>
-    private static Edge? MakeEdge(BikeWay way, int from, int to, Dictionary<long, Coordinate> coords)
+    private static Edge? MakeEdge(BikeWay way, int from, int to, Dictionary<long, Coordinate> coords, ElevationMap elevationMap)
     {
         var geometry = new List<Coordinate>(to - from + 1);
 
@@ -122,8 +126,40 @@ public static class OsmGraphBuilder
         }
 
         double length = Geo.PathLength(geometry);
+
+        // OSM has no elevation, so each point of the edge (the added ones too) gets it from the DEM
+        List<Coordinate> geometryWithElevation = FillGaps(geometry)
+            .Select(point => point with { Elevation = elevationMap.ElevationAt(point) })
+            .ToList();
+
         return new Edge(way.Nodes[from], way.Nodes[to], length,
-                        way.Highway, way.Surface, way.OneWay, geometry);
+                        way.Highway, way.Surface, way.OneWay, geometryWithElevation);
+    }
+
+    /// <summary>
+    /// Adds points between points that are more than <see cref="MaxPointGapMeters"/> apart.
+    /// </summary>
+    private static List<Coordinate> FillGaps(List<Coordinate> points)
+    {
+        var filled = new List<Coordinate> { points[0] };
+
+        for (int i = 1; i < points.Count; i++)
+        {
+            Coordinate a = points[i - 1];
+            Coordinate b = points[i];
+
+            // How many equal parts to split a-b into: 120 m gives 3 parts, so 2 points are added
+            int parts = (int)Math.Ceiling(Geo.Distance(a, b) / MaxPointGapMeters);
+
+            for (int part = 1; part < parts; part++)
+            {
+                double t = (double)part / parts;   // how far along a-b: 0 is a, 1 is b
+                filled.Add(new Coordinate(double.Lerp(a.Lat, b.Lat, t), double.Lerp(a.Lon, b.Lon, t)));
+            }
+            filled.Add(b);
+        }
+
+        return filled;
     }
 
     private static (long[] Nodes, bool OneWay) ReadDirection(long[] nodes, TagsCollectionBase tags)

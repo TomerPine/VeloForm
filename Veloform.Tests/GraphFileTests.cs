@@ -8,9 +8,9 @@ public class GraphFileTests
     private static List<Edge> SampleEdges() =>
     [
         new Edge(1, 2, 123.4, "residential", "asphalt", false,
-            [new Coordinate(32.1234567, 35.7654321), new Coordinate(32.1240000, 35.7660000)]),
+            [new Coordinate(32.1234567, 35.7654321, 71.3), new Coordinate(32.1240000, 35.7660000)]),
         new Edge(2, 3, 56.7, "track", null, true,
-            [new Coordinate(32.1240000, 35.7660000), new Coordinate(32.1250000, 35.7670000), new Coordinate(32.1260000, 35.7680000)]),
+            [new Coordinate(32.1240000, 35.7660000, -427.5), new Coordinate(32.1250000, 35.7670000), new Coordinate(32.1260000, 35.7680000)]),
     ];
 
     private static List<Edge> RoundTrip(List<Edge> edges)
@@ -41,7 +41,7 @@ public class GraphFileTests
     }
 
     [Fact]
-    public void RoundTrip_KeepsGeometryToAboutOneCentimeter()
+    public void RoundTrip_KeepsGeometry()
     {
         List<Edge> original = SampleEdges();
 
@@ -54,6 +54,7 @@ public class GraphFileTests
             {
                 Assert.Equal(original[i].Geometry[p].Lat, loaded[i].Geometry[p].Lat, precision: 6);
                 Assert.Equal(original[i].Geometry[p].Lon, loaded[i].Geometry[p].Lon, precision: 6);
+                Assert.Equal(original[i].Geometry[p].Elevation, loaded[i].Geometry[p].Elevation, precision: 1);
             }
         }
     }

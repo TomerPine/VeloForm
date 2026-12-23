@@ -8,13 +8,15 @@ namespace Veloform.Core;
 /// <remarks>
 /// Layout: header ("VGRF", version, edge count), a table of the distinct
 /// highway/surface strings, then the edges. Coordinates are stored as
-/// int degrees × 10^7 (about 1 cm precision), like OSM itself.
+/// int degrees × 10^7 (about 1 cm precision), like OSM itself, and
+/// elevations as short meters × 10 (10 cm precision).
 /// </remarks>
 public static class GraphFile
 {
     private static readonly byte[] Magic = "VGRF"u8.ToArray();
-    private const int Version = 1;
+    private const int Version = 2;   // raise it whenever the layout changes, so old files are rejected
     private const double CoordinateScale = 1e7;
+    private const double ElevationScale = 10;
     private const int NoString = -1;
 
     public static void Save(string path, IReadOnlyList<Edge> edges)
@@ -85,6 +87,7 @@ public static class GraphFile
             {
                 writer.Write(ToFixed(point.Lat));
                 writer.Write(ToFixed(point.Lon));
+                writer.Write((short)Math.Round(point.Elevation * ElevationScale));
             }
         }
     }
@@ -130,7 +133,12 @@ public static class GraphFile
             int pointCount = reader.ReadInt32();
             var geometry = new Coordinate[pointCount];
             for (int p = 0; p < pointCount; p++)
-                geometry[p] = new Coordinate(FromFixed(reader.ReadInt32()), FromFixed(reader.ReadInt32()));
+            {
+                double lat = FromFixed(reader.ReadInt32());
+                double lon = FromFixed(reader.ReadInt32());
+                double elevation = reader.ReadInt16() / ElevationScale;
+                geometry[p] = new Coordinate(lat, lon, elevation);
+            }
 
             edges.Add(new Edge(from, to, length, highway, surface, oneWay, geometry));
         }
