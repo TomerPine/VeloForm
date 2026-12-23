@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Veloform.Desktop", "Velofor
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Veloform.Tests", "Veloform.Tests\Veloform.Tests.csproj", "{8CF6B8B1-044B-424E-8AD6-28C0C2FFB74E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Veloform.Cli", "Veloform.Cli\Veloform.Cli.csproj", "{E992AC86-4781-4E5B-9076-B9AE94E4C766}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -69,6 +71,18 @@ Global
 		{8CF6B8B1-044B-424E-8AD6-28C0C2FFB74E}.Release|x64.Build.0 = Release|Any CPU
 		{8CF6B8B1-044B-424E-8AD6-28C0C2FFB74E}.Release|x86.ActiveCfg = Release|Any CPU
 		{8CF6B8B1-044B-424E-8AD6-28C0C2FFB74E}.Release|x86.Build.0 = Release|Any CPU
+		{E992AC86-4781-4E5B-9076-B9AE94E4C766}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E992AC86-4781-4E5B-9076-B9AE94E4C766}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E992AC86-4781-4E5B-9076-B9AE94E4C766}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E992AC86-4781-4E5B-9076-B9AE94E4C766}.Debug|x64.Build.0 = Debug|Any CPU
+		{E992AC86-4781-4E5B-9076-B9AE94E4C766}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E992AC86-4781-4E5B-9076-B9AE94E4C766}.Debug|x86.Build.0 = Debug|Any CPU
+		{E992AC86-4781-4E5B-9076-B9AE94E4C766}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E992AC86-4781-4E5B-9076-B9AE94E4C766}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E992AC86-4781-4E5B-9076-B9AE94E4C766}.Release|x64.ActiveCfg = Release|Any CPU
+		{E992AC86-4781-4E5B-9076-B9AE94E4C766}.Release|x64.Build.0 = Release|Any CPU
+		{E992AC86-4781-4E5B-9076-B9AE94E4C766}.Release|x86.ActiveCfg = Release|Any CPU
+		{E992AC86-4781-4E5B-9076-B9AE94E4C766}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
