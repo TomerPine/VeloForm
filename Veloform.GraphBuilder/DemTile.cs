@@ -25,6 +25,11 @@ public sealed class DemTile // digital elevation model
     }
 
     /// <summary>
+    /// The whole degrees where the tile starts, as in its file name: N32 E035 is (32, 35).
+    /// </summary>
+    public (int Lat, int Lon) SouthWestCorner => ((int)Math.Round(_north) - 1, (int)Math.Round(_west));
+
+    /// <summary>
     /// Loads a Copernicus GLO-30 GeoTIFF file.
     /// </summary>
     public static DemTile Load(string path)

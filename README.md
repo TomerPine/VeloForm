@@ -26,8 +26,9 @@ Veloform/
 1. **GraphBuilder** runs once. It reads the OSM file, keeps the roads a bike can use, cuts them into
    edges at every junction, and saves the graph to `data/israel.vgraph`
    (about 650,000 nodes and 850,000 edges).
-2. **Core** loads the graph, snaps the start and end points to the nearest nodes, and runs
-   Dijkstra's algorithm to find the route with the lowest cost for the chosen ride profile.
+2. **Core** loads the graph and takes two points chosen by the user: where the ride starts and where it ends.
+   It snaps each one to the nearest node in the graph, and runs Dijkstra's algorithm
+   to find the route with the lowest cost for the chosen ride profile.
 3. The route is written as a GPX file.
 
 ## Ride profiles
