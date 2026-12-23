@@ -103,13 +103,19 @@ public static class OsmGraphBuilder
         return edges;
     }
 
+    /// <summary>
+    /// Creates the edge for the part of a way between two of its node positions, inclusive.
+    /// </summary>
+    /// <param name="from">Index in <c>way.Nodes</c> where the edge starts.</param>
+    /// <param name="to">Index in <c>way.Nodes</c> where the edge ends.</param>
+    /// <param name="coords">Coordinates of the nodes, from pass 2.</param>
+    /// <returns>The edge, or null if a node has no coordinates (the way leaves the map file).</returns>
     private static Edge? MakeEdge(BikeWay way, int from, int to, Dictionary<long, Coordinate> coords)
     {
         var geometry = new List<Coordinate>(to - from + 1);
 
         for (int i = from; i <= to; i++)
         {
-            // A node can be missing if the way crosses the edge of the map file
             if (!coords.TryGetValue(way.Nodes[i], out Coordinate? c))
                 return null;
             geometry.Add(c);

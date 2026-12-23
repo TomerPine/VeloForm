@@ -52,6 +52,32 @@ public sealed class RoutingGraph
     /// <exception cref="KeyNotFoundException">The node is not in the graph.</exception>
     public Coordinate LocationOf(long node) => _locations[node];
 
+    /// <summary>
+    /// The node closest to a point, e.g. where the user clicked on the map.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The graph is empty.</exception>
+    public long NearestNode(Coordinate point) 
+    {
+        ArgumentNullException.ThrowIfNull(point);
+        if (_locations.Count == 0)
+            throw new InvalidOperationException("The graph has no nodes.");
+
+        long nearest = 0;
+        double nearestDistance = double.MaxValue;
+
+        foreach ((long node, Coordinate location) in _locations)
+        {
+            double distance = Geo.Distance(point, location);
+            if (distance < nearestDistance)
+            {
+                nearest = node;
+                nearestDistance = distance;
+            }
+        }
+
+        return nearest;
+    }
+
     private void AddLink(long node, Link link)
     {
         if (!_links.TryGetValue(node, out List<Link>? links))

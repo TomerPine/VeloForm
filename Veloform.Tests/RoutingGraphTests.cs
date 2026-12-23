@@ -64,6 +64,23 @@ public class RoutingGraphTests
         Assert.Throws<KeyNotFoundException>(() => SampleGraph().LocationOf(999));
     }
 
+    [Theory]
+    [InlineData(32.0001, 34.9999, 1)]   // a few meters from node 1
+    [InlineData(32.0003, 35.0011, 2)]
+    [InlineData(31.9990, 35.0030, 3)]   // far, but node 3 is still closest
+    public void NearestNode_ReturnsClosestNode(double lat, double lon, long expected)
+    {
+        Assert.Equal(expected, SampleGraph().NearestNode(new Coordinate(lat, lon)));
+    }
+
+    [Fact]
+    public void NearestNode_EmptyGraph_ThrowsInvalidOperationException()
+    {
+        var graph = new RoutingGraph([]);
+
+        Assert.Throws<InvalidOperationException>(() => graph.NearestNode(new Coordinate(32, 35)));
+    }
+
     [Fact]
     public void Constructor_NullEdges_ThrowsArgumentNullException()
     {
