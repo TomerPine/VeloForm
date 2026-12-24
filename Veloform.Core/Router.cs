@@ -76,7 +76,8 @@ public static class Router
 
         // The real length, not the cost
         double length = links.Sum(link => link.Edge.LengthMeters);
-        return new Route(start, end, links, length, points);
+        (double climb, double descent) = Geo.ClimbAndDescent(points);
+        return new Route(start, end, links, length, climb, descent, points);
     }
 
     private static long OtherEnd(Link link) => link.Reversed ? link.Edge.ToNode : link.Edge.FromNode;

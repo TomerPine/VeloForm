@@ -43,4 +43,22 @@ public class GeoTests
 
         Assert.Equal(expected, Geo.PathLength([a, b, c]), precision: 6);
     }
+
+    [Theory]
+    [InlineData(new double[] { 70, 77 }, 7, 0)]
+    [InlineData(new double[] { 70, 72, 75, 77, 70 }, 7, 7)]            // the whole climb counts, up to the peak
+    [InlineData(new double[] { 50, 80, 78, 100 }, 50, 0)]              // a small dip doesn't split a climb
+    [InlineData(new double[] { 50, 80, 60, 100 }, 70, 20)]             // a big one does
+    [InlineData(new double[] { 70, 71, 70, 71, 70, 71 }, 0, 0)]        // noise on a flat road
+    [InlineData(new double[] { 70 }, 0, 0)]
+    [InlineData(new double[] { }, 0, 0)]
+    public void ClimbAndDescent_IgnoresNoise(double[] elevations, double expectedClimb, double expectedDescent)
+    {
+        List<Coordinate> points = elevations.Select(e => new Coordinate(32, 35, e)).ToList();
+
+        (double climb, double descent) = Geo.ClimbAndDescent(points);
+
+        Assert.Equal(expectedClimb, climb, precision: 6);
+        Assert.Equal(expectedDescent, descent, precision: 6);
+    }
 }

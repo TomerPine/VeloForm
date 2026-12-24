@@ -67,8 +67,11 @@ public class GpxWriterTests
         Assert.Equal("32.600000", trkpts[2].Attribute("lat")!.Value);
     }
 
+    [Fact]
+    public void Write_PointWithElevation_ContainsEle()
+    {
+        string gpx = GpxWriter.Write("Track", [new Coordinate(32, 35, 71.3)]);
 
-
-
-    
+        Assert.Contains("<ele>71.3</ele>", gpx);
+    }
 }

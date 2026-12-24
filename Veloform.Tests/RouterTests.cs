@@ -155,4 +155,20 @@ public class RouterTests
 
         Assert.Equal(expectedHighway, Assert.Single(route.Links).Edge.Highway);
     }
+
+    [Fact]
+    public void FindRoute_Reversed_SwapsClimbAndDescent()
+    {
+        var graph = new RoutingGraph(
+        [
+            new Edge(1, 2, 500, "residential", null, false,
+                [P1 with { Elevation = 50 }, P3 with { Elevation = 90 }, P2 with { Elevation = 80 }]),
+        ]);
+
+        Route there = Router.FindRoute(graph, 1, 2, RideProfile.Road)!;
+        Route back = Router.FindRoute(graph, 2, 1, RideProfile.Road)!;
+
+        Assert.Equal((40, 10), (there.ClimbMeters, there.DescentMeters));
+        Assert.Equal((10, 40), (back.ClimbMeters, back.DescentMeters));
+    }
 }

@@ -10,4 +10,6 @@ public sealed record Route(
     long EndNode,
     IReadOnlyList<Link> Links,
     double LengthMeters,
+    double ClimbMeters,
+    double DescentMeters,
     IReadOnlyList<Coordinate> Points);

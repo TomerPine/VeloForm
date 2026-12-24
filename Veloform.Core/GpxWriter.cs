@@ -26,7 +26,8 @@ public static class GpxWriter
         {
             XElement trkpt = new XElement(NS + "trkpt",
                 new XAttribute("lat", point.Lat.ToString("F6", CultureInfo.InvariantCulture)),
-                new XAttribute("lon", point.Lon.ToString("F6", CultureInfo.InvariantCulture))
+                new XAttribute("lon", point.Lon.ToString("F6", CultureInfo.InvariantCulture)),
+                new XElement(NS + "ele", point.Elevation.ToString("F1", CultureInfo.InvariantCulture))
                 );
             trkseg.Add(trkpt);
         }

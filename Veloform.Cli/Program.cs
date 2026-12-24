@@ -42,6 +42,7 @@ if (route == null)
 }
 
 Console.WriteLine($"Route ({profile.Name}): {route.LengthMeters / 1000:F2} km, {route.Points.Count} points ({stopwatch.ElapsedMilliseconds} ms)");
+Console.WriteLine($"  Climb: {route.ClimbMeters:F0} m, descent: {route.DescentMeters:F0} m");
 
 var lengthByRoad = route.Links
     .GroupBy(link => link.Edge.Highway)
